@@ -1,0 +1,12 @@
+.pio/
+.vscode/
+sdkconfig.lab6_s3_mic*
+managed_components/
+__pycache__/
+
+.DS_Store
+.venv/
+.env
+.env.*
+secrets.h
+.ruff_cache/

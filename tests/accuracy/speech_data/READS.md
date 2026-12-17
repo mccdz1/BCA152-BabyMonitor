@@ -1,0 +1,11 @@
+# LibriSpeech training supplement
+
+Run `python tests/accuracy/speech_data/prepare_reads.py .pio/readsdev` from the Lab 6 project root with Python 3.11, curl and soundfile. The script retrieves the public training excerpts and regenerates the 150-row manifest. The list of readers excludes all 23 LibriSpeech evaluation readers in speechtest and the three LibriSpeech readers from the earlier librosa examples. Each of the three development folds contains 10 speakers with five excerpts each. All excerpts by each speaker remain in one fold.
+
+Each excerpt uses the center five seconds of a different original audiobook utterance. Sources are already 16 kHz mono. Audio remains at the original levels with no padding. To avoid long silences the script requires an RMS level after subtracting the mean of at least 10 PCM units in every second. At least 32 of 50 non-overlapping 100 ms bins must also exceed both 10 units and 4% of the loudest bin. This is an activity check. The readings and speaker IDs come from the source labels. These clips are development data and must stay outside the final evaluation.
+
+- [LibriSpeech ASR Corpus](https://www.openslr.org/12), by Vassil Panayotov, Guoguo Chen, Daniel Povey and Sanjeev Khudanpur, 2015. Audio excerpts are [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- 35 clips by 7 readers are from the first 150,000,000 bytes of the clean 9-hour portion of the [Libri-Light limited-supervision training archive](https://github.com/facebookresearch/libri-light/tree/main/data_preparation), compiled by Kahn et al., 2020, from LibriSpeech training data.
+- 40 additional excerpts by 8 readers from train-clean-100 and 75 by 15 readers from train-other-500 come from the [OpenSLR LibriSpeech mirror](https://huggingface.co/datasets/openslr/librispeech_asr) on Hugging Face. Only selected utterances are downloaded. The script verifies the mirror revision, the archive prefix hash and a combined hash of the decoded excerpts.
+
+The manifest preserves recording names, crop starting frames, file checksums and converted PCM checksums. Books and recording styles can repeat within readers, and audiobook speech differs from conversational speech. Although training and evaluation use disjoint reader IDs, including this supplement means the test speech corpus is now represented in training.
