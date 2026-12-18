@@ -1,6 +1,9 @@
 #include "speech.h"
 #include "speech_weights.h"
 #include "room_weights.h"
+#include "ambient_weights.h"
+#include "voice_room_weights.h"
+#include "noise_weights.h"
 #include <math.h>
 #include <string.h>
 
@@ -114,16 +117,33 @@ float speech_margin(const cry_history_t *prev, const float *current,
     float margin = voice_bias;
     for (int i = 0; i < 121 + PAIR_FEATURES; ++i)
         margin += scratch[i] * voice_weights[i];
-    return margin;
+    // The last descriptor is the mean absolute change in peak log energy.
+    // Require stronger cry evidence only when BOTH seconds fluctuate rapidly.
+    // A single abrupt sound (e.g. a cry starting) cannot raise the threshold.
+    float change = fminf(prev->prev[PAIR_FEATURES-1], current[PAIR_FEATURES-1]);
+    float stricter_cutoff = 4.f * change - 5.f;
+    return margin - fmaxf(0.f, stricter_cutoff - voice_cutoff);
 }
 
 _Static_assert(sizeof(room_weights) == sizeof(voice_weights), "room calibration layout");
+_Static_assert(sizeof(ambient_weights) == sizeof(voice_weights), "ambient calibration layout");
+_Static_assert(sizeof(voice_room_weights) == sizeof(voice_weights), "extended room calibration layout");
+_Static_assert(sizeof(noise_weights) == sizeof(voice_weights), "noise calibration layout");
 float room_threshold(void) { return room_cutoff; }
 
 float room_margin(const float *scratch)
 {
-    float score = room_bias;
-    for (int i = 0; i < 121 + PAIR_FEATURES; ++i)
+    // Keep the earlier calibrations and check the longer room sample separately.
+    float extended = voice_room_bias;
+    float score = room_bias, ambient = ambient_bias, noise = noise_bias;
+    for (int i = 0; i < 121 + PAIR_FEATURES; ++i) {
         score += scratch[i] * room_weights[i];
-    return score;
+        ambient += scratch[i] * ambient_weights[i];
+        extended += scratch[i] * voice_room_weights[i];
+        noise += scratch[i] * noise_weights[i];
+    }
+    // Align each margin with room_cutoff, keeping its own decision boundary.
+    float adjusted = noise - noise_cutoff + room_cutoff;
+    float longer_room = extended - voice_room_cutoff + room_cutoff;
+    return fminf(fminf(score, ambient), fminf(adjusted, longer_room));
 }

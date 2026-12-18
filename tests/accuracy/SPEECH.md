@@ -2,15 +2,15 @@
 
 ## Overall accuracy on original clips
 
-**1,014 correct out of 1,085 five-second clips = 93.46%** in offline tests.
+**1,019 correct out of 1,085 five-second clips = 93.92%** in offline tests.
 
 | Actual sound | Alert | No alert | Clips |
 |---|---:|---:|---:|
 | Baby crying | 372 detected | 28 missed | 400 |
-| Other sounds | 43 false alarms | 642 correctly ignored | 685 |
+| Other sounds | 38 false alarms | 647 correctly ignored | 685 |
 
-Accuracy = (372 + 642) ÷ (400 + 685) × 100 = **93.46%**.
-The 685 other sounds include 273 speech clips. The detector correctly ignored 261 of them (95.60%).
+Accuracy = (372 + 647) ÷ (400 + 685) × 100 = **93.92%**.
+The 685 other sounds include 273 speech clips. The detector correctly ignored 266 of them (97.44%).
 
 ### Where the clips came from
 
@@ -30,49 +30,74 @@ The table groups clips by how the project obtained them. The CSV names `UJM` and
 
 ### Check the calculation in the saved results
 
+From the Lab 6 project root, run the following command in the VS Code terminal. It reads the saved CSV files with Python's standard library. No board, downloads or audio playback are needed.
+
+```sh
+python3 tests/accuracy/report.py
+```
+
 | Test file | Correct | Original clips |
 |---|---:|---:|
 | [Reference](speech_reference.csv) | 547 | 591 |
 | [Vocal challenge](speech_external.csv) | 96 | 110 |
 | [Confirmation](speech_confirmation.csv) | 94 | 96 |
-| [First speech and cry set](speech_speechtest.csv) | 138 | 144 |
-| [Final speech and cry set](speech_final_speech.csv) | 139 | 144 |
-| **Total** | **1,014** | **1,085** |
+| [First speech and cry set](speech_speechtest.csv) | 141 | 144 |
+| [Final speech and cry set](speech_final_speech.csv) | 141 | 144 |
+| **Total** | **1,019** | **1,085** |
 
 Count only rows where `variant` is `original`. The `category` column gives the expected label. In `after`, 1 means the updated detector would send an alert and 0 means it would stay silent. A correct result is 1 for `crying_baby` or 0 for any other label. The `mixed` and `overlap` rows reuse clips with added noise or speech, so they are excluded here.
 
 The [offline evaluator](evaluate_speech.py) simulates alert delivery. Some earlier results informed detector tuning. This pooled score describes these clips only. The live microphone and phone tests are separate.
 
-## Speech filter results
+## GPIO 17 firmware comparison
 
-The new check filters likely speech after the original two-second detector fires. On the **final, previously unused clips** it reduced false alarms from 5 to 4 in 96 speech clips. Both versions caught 47 of 48 cries alone and 44 of 48 when mixed with a speaking voice. The difference is small. Room noise, speaker distance, singing, and voice pitch can affect results. This classroom project cannot establish a real-world safety or reliability guarantee.
+The [previous GPIO 17 build](https://github.com/mccdz1/BCA152-BabyMonitor/tree/10833646dd7dc30df0b1f047bfa191e7cb680d3a) scored 93.46% on the same 1,085 clips. The latest build removed five speech false alarms from four readers. We used these clips when choosing settings, so the difference measures performance on known recordings. It does not predict the false alarm rate in a new room.
 
-## Replaying the same input through both versions
+| Five-second tests | Previous | Updated |
+|---|---:|---:|
+| False alarms on 273 original speech clips | 12 | 7 |
+| False alarms on all 685 original non-cry clips | 43 | 38 |
+| Missed cries out of 400 originals | 28 | 28 |
+| False alarms on 351 non-cry clips mixed with noise | 29 | 25 |
+| Missed cries out of 240 mixed with noise | 44 | 44 |
+| Missed cries out of 96 mixed with speech | 9 | 9 |
 
-Each five-second clip starts with a clear state, Live Alerts enabled, and no simulated cry. The test uses the production C classifier and the alert state machine with a simulated successful publish. A false alarm means at least one submission for a non-cry clip. A miss means no submission for a labeled cry. Every row below preserves all the previously detected cry clips, checked by identity. Across all 655 positive detections, two triggered one second later. Counts include variants of the same recordings.
+The same 655 previously detected cry cases passed, including mixtures. One original cry and one noisy cry triggered one second later than before. The background check suppressed two dog clips, a sneeze and a siren in the noisy comparison.
+
+An [extra check of 414 examples](noise_challenge.csv) used 138 different LibriSpeech excerpts from 69 previously tested readers, then mixed each excerpt with background noise at 6 dB and with a cry at 0 dB. False alarms dropped from 3 to 2 on clean speech and from 20 to 18 on noisy speech. Both builds caught the same 127 of 138 cry mixtures. These pairings reuse known speakers and cry recordings. We reviewed the extra results while refining the noise filter and excluded them from the 1,085-clip score.
+
+In the extra CSV, 1 means a simulated alert and 0 means no alert. The first column identifies the public speech clip and any added ESC-50 noise or UJM cry. The comparisons use each clip’s central five seconds and the project’s `mixture` function with a NumPy generator seeded with 601802. The speech clips use previously untested utterances from readers in the two speech sets. The source and license notes for the [LibriSpeech and UJM recordings](speech_data/FINAL_CREDITS.md) and [ESC-50 sounds](esc_credits.csv) apply.
+
+## Comparison with the original two-second detector
+
+The table below compares the original detector before any speech filters (`before` in the CSV files) with the latest build (`after`). Each five-second replay starts with a clear state, Live Alerts enabled and Cry Test off. The C code simulates a successful alert submission. Any submission on a non-cry clip counts as a false alarm. No submission on a cry counts as a miss. Four of the 655 positive cases triggered later than the original detector.
 
 | Clip set | False alarms before → after | Misses before → after | Updated accuracy |
 |---|---:|---:|---:|
 | [Original](speech_reference.csv), 591 clips | 19 → 18 of 351 | 26 → 26 of 240 | 92.55% |
-| [Background noise](speech_reference.csv), same 591 clips | 29 → 29 of 351 | 44 → 44 of 240 | 87.65% |
+| [Background noise](speech_reference.csv), same 591 clips | 29 → 25 of 351 | 44 → 44 of 240 | 88.32% |
 | [Vocal challenge](speech_external.csv), 110 clips | 16 → 14 of 78 | 0 → 0 of 32 | 87.27% |
 | [Prior confirmation](speech_confirmation.csv), 96 clips | 2 → 2 of 64 | 0 → 0 of 32 | 97.92% |
-| [First speech and cry set](speech_speechtest.csv), 144 clips | 6 → 5 of 96 | 1 → 1 of 48 | 95.83% |
+| [First speech and cry set](speech_speechtest.csv), 144 clips | 6 → 2 of 96 | 1 → 1 of 48 | 97.92% |
 | First set, cries mixed with speech | No negative clips | 5 → 5 of 48 | 89.58% recall |
-| [Final speech and cry set](speech_final_speech.csv), 144 clips | 5 → 4 of 96 | 1 → 1 of 48 | 96.53% |
+| [Final speech and cry set](speech_final_speech.csv), 144 clips | 5 → 2 of 96 | 1 → 1 of 48 | 97.92% |
 | Final set, cries mixed with speech | No negative clips | 4 → 4 of 48 | 91.67% recall |
 
 The first speech set used 23 readers. It showed no improvement on the first attempted filter, which prompted additional training. The final set uses another 46 readers and 48 new cry sources. Both collections share the LibriSpeech recording corpus with some training clips, with disjoint speaker IDs. Within each set, the overlap test reuses the 48 cry clips with speech at equal nominal RMS plus an early reflection. These are related observations. The number of rooms, speakers and source groups limits how widely the results apply.
 
 ## What changed
 
-The [original detector](README.md) still needs two consecutive eligible seconds and a combined score of at least 0.62. For these candidates only, the firmware also looks at changes between loud frames, spectral peaks, energy contrasts, frequency distribution, and the original 164 measurements. A linear classifier combines 285 features. It vetoes the pair only if the margin falls below −1.10. A veto still allows the latest second to pair with the next one. The margin and original score are model outputs, not accuracy percentages.
+The [original detector](README.md) still needs two consecutive eligible seconds and a combined score of at least 0.62. For these candidates only, the firmware also looks at changes between loud frames, spectral peaks, energy contrasts, frequency distribution, and the original 164 measurements. A linear classifier combines 285 features. The speech cutoff starts at −1.10 and rises only if peak log energy fluctuates rapidly in both seconds. Each second contributes its mean absolute change between adjacent frames. With the smaller change denoted by d, the effective cutoff is max(−1.10, 4d − 5). This keeps one abrupt change at the start of a cry from raising the cutoff by itself.
+
+The additional noise classifier uses the same features. It was fitted by balanced logistic regression (C = 2) on 6,094 detected development cry pairs and 1,824 pairs of non-speech background mixtures. It rejects margins below −4.5. The new ambient classifier uses those development cry pairs and 34 averaged summaries of local speech and room sounds (C = 0.2, balanced classes). The initial room and ambient checks use a cutoff of −3.5. An additional fit uses the same positive examples and 155 two-second summaries from a longer local session (C = 0.2, balanced classes, cutoff −2.5). No local audio was recorded. The firmware reports the lowest of the four margins after aligning their cutoffs to −3.5.
+
+A blocked pair still allows the latest second to pair with the next one. Neither score measures accuracy.
 
 The check was trained on speech, cry clips and equal-fold mixtures. It uses 201 speakers from VCTK and CREMA-D, 150 excerpts from 30 additional LibriSpeech readers, and the prior development recordings. Each training cry was mixed with voices from each collection at −3, +1 and +6 dB nominal signal-to-noise ratios. The mixture examples each carry half weight. No personal microphone recording was collected.
 
 Three development folds group original recordings and speakers. With the base detector held fixed on additional inputs, the development check removed 24 of 66 speech flags and retained all 684 previously detected cry examples including mixtures. Some of those mixtures contain cry sources known to the base detector. Development results informed model selection. The older evaluations and first speech set also informed the choice, including comparisons of different model types and settings. The final set stayed separate until the general speech filter was fixed. It was reused as a regression check for the room adjustment. No evaluation recordings were used to fit the weights. The training history of the pretrained Edge Impulse export is only partly known.
 
-### Calibration on the Lab 6 microphone
+### Earlier calibration on the Lab 6 microphone
 
 During the first live test with the general speech filter, the speech and room interval had 24 overlapping matches in 107 seconds. The alert timer would have submitted twice. The exact 15-second speech boundaries were not logged. All 24 windows of the clap interval stayed clear. The cry playback interval included matches. Live Alerts remained off.
 
@@ -80,7 +105,7 @@ The local check uses 50 two-second summaries from a second speech and background
 
 A room margin below −3.5 suppresses a candidate. The `speech filtered` log entry covers either veto. Replaying the calibration summaries suppressed all 15 candidate pairs in the speech sample. Eight of 13 potential matches remained in the 20 seconds preceding the playback completion marker. These counts describe overlapping windows and timing around the user cues. They do not establish accuracy or the precise playback boundaries. The speech sample was used in fitting and the playback helped choose the margin, so both need fresh checks. The room filter also suppressed one sneeze in the earlier vocal challenge. Different rooms, mics and playback devices may perform differently.
 
-### Final ESP32-S3 check on December 18, 2026
+### Earlier ESP32-S3 check on December 18, 2026
 
 The app-only upload passed its flash hash check. The board reconnected to RainMaker and started the INMP441. The final firmware has no calibration stream. The temporary feature samples were removed from the Mac after fitting. No audio was recorded.
 
@@ -91,6 +116,20 @@ The app-only upload passed its flash hash check. The board reconnected to RainMa
 | After playback | 32 | 0 | 0 | 0 |
 
 The intervals include time spent reading and responding to prompts. The playback interval included one approximately 15-second recording. Its five accepted pairs span about 22 seconds, so some may be nearby room sounds. The filter also blocked several high-scoring pairs in that interval. Shorter, quieter or different cries may still be missed. These are observations from one live run. They cannot give a reliable percentage for this room. Live Alerts was off. A local replay with the 60-second cooldown simulated one successful submission. No push notification was attempted.
+
+### GPIO 17 live check
+
+The first ambient fit suppressed all four false matches in its calibration sample and retained 14 consecutive matches during playback. A new room test still produced false matches. The longer fit used additional measurements taken with the cry clip paused, including speech playback from the Mac. Only averaged measurements were transferred over USB for room calibration. They were removed after fitting and checking the filters.
+
+For a separate check, we replayed 54 eligible pairs from the next minute through the room and noise checks using rounded summaries. They blocked three of six potential false matches. The other three still passed these checks. Consecutive pairs overlap, so counts of matched pairs differ from counts of phone alerts. The short room tests cannot establish a real-world accuracy rate.
+
+### GPIO 17 check after the longer room calibration
+
+PlatformIO verified the flash write. The ESP32-S3 reconnected to RainMaker and started the INMP441. In the 40 one-second readings between the speech and clap prompts, one pair falsely matched just before the three clap peaks. All three clap peaks stayed below the decision threshold. Live Alerts was off, so the false match produced no push. Replaying that interval with alerts enabled produced one simulated alert.
+
+After the cry prompt, the microphone reported 21 consecutive matches during a sustained loud sound. These readings overlap and the exact playback boundaries were not logged. Live Alerts was off during that run of matches. RainMaker accepted two simulated Cry Test alerts and no live alerts in this session. Phone delivery for the updated detector remains unverified.
+
+To check delivery, keep Cry Test off, turn on Live Alerts and wait for `Live Alerts ON` in the monitor. Play a recorded cry for 15 seconds and look for `Lab 6 - baby cry detected | publish ESP_OK`. Verify the same message on the phone. Allow at least 60 seconds after a successful live alert before testing another cry. Turn Live Alerts off when finished.
 
 ## Reproduce locally
 

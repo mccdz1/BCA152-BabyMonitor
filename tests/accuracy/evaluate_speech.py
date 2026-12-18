@@ -2,6 +2,7 @@
 
 import csv
 import ctypes as ct
+import re
 import sys
 from collections import Counter
 
@@ -12,6 +13,18 @@ from evaluate_pairs import controls, new, ptr, replay
 
 new.speech_threshold.restype = ct.c_float
 new.room_threshold.restype = ct.c_float
+
+
+def calibration(name, summary):
+    header = (HERE.parent.parent / "src" / (name + "_weights.h")).read_text()
+    # Read the named constants independently of declaration order.
+    constants = dict(re.findall(r"float (\w+) = ([-+.0-9eE]+)f;", header))
+    bias = float(constants[name + "_bias"])
+    cutoff = new.room_threshold() if name == "ambient" else float(constants[name + "_cutoff"])
+    array = header.split(name + "_weights[", 1)[1].split("{", 1)[1].split("}", 1)[0]
+    weights = np.fromstring(array.replace("f", "").strip().rstrip(","), sep=",")
+    assert len(weights) == summary.shape[-1]
+    return summary @ weights + bias, cutoff
 
 
 def compare(split, seen, verify):
@@ -40,17 +53,28 @@ def compare(split, seen, verify):
         from train_speech import CUTOFF, describe
 
         model = np.load(CACHE / "speech.npz")
-        expected = describe(x, s) @ model["coef"] + model["b"]
+        summary = describe(x, s)
+        expected = summary @ model["coef"] + model["b"]
+        # Compare the weaker of the two seconds' peak energy changes.
+        change = np.abs(np.diff(s.max(-1), axis=2)).mean(2)
+        sustained = np.minimum(change[:, :-1], change[:, 1:])
+        expected -= np.maximum(0, 4 * sustained - 5 - CUTOFF)
         keep = hits[:, 1:]
         np.testing.assert_allclose(expected[keep], margins[:, 1:][keep], atol=0.001)
         assert np.array_equal((expected >= CUTOFF) & keep, passed[:, 1:])
-        import re
-
-        header = (HERE.parent.parent / "src/room_weights.h").read_text()
-        ints = re.findall(r"(-?[0-9]+[.][0-9]+(?:e[-+][0-9]+)?)f", header)
-        bias, threshold, *weights = map(float, ints)
-        assert len(weights) == 285 and threshold == new.room_threshold()
-        expected_local = describe(x, s) @ np.array(weights) + bias
+        room, threshold = calibration("room", summary)
+        assert threshold == new.room_threshold()
+        ambient, _ = calibration("ambient", summary)
+        noise, noise_cutoff = calibration("noise", summary)
+        extended, extended_cutoff = calibration("voice_room", summary)
+        expected_local = np.minimum.reduce(
+            [
+                room,
+                ambient,
+                noise - noise_cutoff + threshold,
+                extended - extended_cutoff + threshold,
+            ]
+        )
         np.testing.assert_allclose(expected_local[keep], local[:, 1:][keep], atol=0.001)
         assert np.array_equal(
             (expected_local >= threshold) & passed[:, 1:], accept[:, 1:]
