@@ -9,5 +9,7 @@ idf_component_register(SRCS detector.cpp ${sources}
     INCLUDE_DIRS "." ${sdk} ${sdk}/porting ${port}/ESP-NN ${port}/ESP-NN/include
         ${port}/esp-dsp/modules/common/include ${port}/esp-dsp/modules/fft/include
     REQUIRES esp_timer)
+# Reserve the model workspace once so RainMaker traffic cannot fragment it between windows.
+target_compile_definitions(${COMPONENT_LIB} PRIVATE EI_CLASSIFIER_ALLOCATION_STATIC=1)
 target_compile_options(${COMPONENT_LIB} PRIVATE -Wno-error)
 target_compile_options(${COMPONENT_LIB} PRIVATE "$<$<COMPILE_LANGUAGE:C>:-include;${CMAKE_BINARY_DIR}/config/sdkconfig.h>")
