@@ -14,8 +14,10 @@ Disconnect power before wiring. Follow the printed pin names. Keep the microphon
 | GND | GND | 4 |
 | L/R | GND | 4 |
 | SD | GPIO14 | 7 |
-| WS | GPIO21 | 10 |
+| WS | GPIO17 | 10 |
 | SCK | GPIO18 | 13 |
+
+GPIO17 (WS) is beside GPIO18 (SCK) on the ESP32-S3-DevKitC-1. When updating an existing build, disconnect power, move only the board end of the WS wire to the pin labeled 17, then reconnect USB and upload the updated firmware.
 
 Open this folder in VS Code. Build with PlatformIO. Uploading replaces the firmware currently on the selected board. Use the S3's UART port if available and monitor at 115200 baud.
 

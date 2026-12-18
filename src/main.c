@@ -54,7 +54,7 @@ static void monitor(void *arg)
         .clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(RATE),
         .slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_32BIT, I2S_SLOT_MODE_MONO),
         .gpio_cfg = {
-            .mclk = I2S_GPIO_UNUSED, .bclk = GPIO_NUM_18, .ws = GPIO_NUM_21,
+            .mclk = I2S_GPIO_UNUSED, .bclk = GPIO_NUM_18, .ws = GPIO_NUM_17,
             .dout = I2S_GPIO_UNUSED, .din = GPIO_NUM_14,
         },
     };
