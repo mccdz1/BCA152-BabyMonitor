@@ -127,7 +127,11 @@ For a separate check, we replayed 54 eligible pairs from the next minute through
 
 PlatformIO verified the flash write. The ESP32-S3 reconnected to RainMaker and started the INMP441. In the 40 one-second readings between the speech and clap prompts, one pair falsely matched just before the three clap peaks. All three clap peaks stayed below the decision threshold. Live Alerts was off, so the false match produced no push. Replaying that interval with alerts enabled produced one simulated alert.
 
-After the cry prompt, the microphone reported 21 consecutive matches during a sustained loud sound. These readings overlap and the exact playback boundaries were not logged. Live Alerts was off during that run of matches. RainMaker accepted two simulated Cry Test alerts and no live alerts in this session. Phone delivery for the updated detector remains unverified.
+After the cry prompt, the microphone reported 21 consecutive matches during a sustained loud sound. These readings overlap and the exact playback boundaries were not logged. Live Alerts was off during that run of matches. In this first check RainMaker accepted two simulated Cry Test alerts.
+
+In a later PlatformIO check, the phone received a live alert during the recorded cry test. The tester reported a delay. The previous successful live alert appeared at 388.629 seconds of board uptime. When the Cry Sensor switched to true at 438.609 seconds, about 10 seconds remained in the [60-second cooldown](../../src/alerts.h). The next successful submission, `Lab 6 - baby cry detected | publish ESP_OK`, followed a fresh match at 470.609 seconds and appeared at 470.629 seconds. The log shows about 32 seconds between the earlier sensor change and this submission. It cannot measure the time from submission to phone delivery.
+
+The cooldown limits repeated notifications. The sensor can still update during that time. A cry that ends before another eligible match can go unannounced.
 
 To check delivery, keep Cry Test off, turn on Live Alerts and wait for `Live Alerts ON` in the monitor. Play a recorded cry for 15 seconds and look for `Lab 6 - baby cry detected | publish ESP_OK`. Verify the same message on the phone. Allow at least 60 seconds after a successful live alert before testing another cry. Turn Live Alerts off when finished.
 
