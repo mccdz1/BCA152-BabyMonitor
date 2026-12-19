@@ -23,7 +23,8 @@ int main(void)
         bool support = strstr(line, "| support |") != NULL || strstr(line, "| speech filtered |") != NULL;
         bool candidate = strstr(line, "| candidate |") != NULL || strstr(line, "| matched pair |") != NULL;
         if (!candidate && !support && !strstr(line, "| below threshold |") &&
-            !strstr(line, "Flat signal") && !strstr(line, "Inference failed")) continue;
+            !strstr(line, "Flat signal") && !strstr(line, "Inference failed") &&
+            !strstr(line, "Microphone read interrupted")) continue;
         int64_t stamp;
         char *prefix = strchr(line, '(');
         if (prefix && sscanf(prefix, "(%" SCNd64 ")", &stamp) == 1) {

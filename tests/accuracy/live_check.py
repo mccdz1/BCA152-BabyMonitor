@@ -29,7 +29,8 @@ def scores(port, seconds, waiting=False):
         if b"LAB6: Live Alerts ON" in line or b"LAB6: Cry Test ON" in line:
             raise RuntimeError("Turn off Live Alerts and Cry Test before testing.")
         if any(
-            s in line for s in (b"Inference failed", b"Flat signal", b"Sample queue")
+            s in line
+            for s in (b"Inference failed", b"Flat signal", b"Sample queue", b"Microphone read interrupted")
         ):
             raise RuntimeError("Check the PlatformIO monitor and microphone signal.")
         match = LINE.search(line)
