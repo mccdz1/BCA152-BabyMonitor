@@ -54,9 +54,10 @@ python3 tests/accuracy/report.py
 
 ### Alexa
 
-Link the ESP RainMaker skill to the same account and discover devices. Try “Alexa, turn on Cry Test” or “Alexa, turn off Live Alerts.” Use the RainMaker app to confirm the switch state.
+Our group tested both Alexa voice commands and an automatic routine. A detected cry triggered the routine without a voice command.
 
-The handout lists Alexa routine input on p. 498 and describes the integration limits on p. 529. In the group's test, the cry sensor did not appear in Alexa's routine trigger list. Voice commands control the switches. Automatic announcements triggered by a cry are not configured.
+1. **Voice control.** Link the ESP RainMaker skill to the same account and discover the devices. Say “Alexa, turn on Cry Test” and check the switch in RainMaker. Wait for it to reset.
+2. **Automatic routine.** Leave **Cry Test** off and enable **Live Alerts**. Start with **Cry Sensor** off. Play a recorded cry and watch for `Cry Sensor ON` in the serial monitor. Check that Alexa runs the configured action automatically.
 
 ## Reading the serial monitor
 
