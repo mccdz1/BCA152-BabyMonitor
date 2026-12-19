@@ -65,8 +65,18 @@ static void monitor(void *arg)
     int n = 0, peak = 0;
     int64_t sum = 0, squares = 0;
     for (;;) {
-        size_t bytes;
-        ESP_ERROR_CHECK(i2s_channel_read(rx, mono, sizeof mono, &bytes, 1000));
+        size_t bytes = 0;
+        esp_err_t err = i2s_channel_read(rx, mono, sizeof mono, &bytes, 1000);
+        if (err != ESP_OK || !bytes || bytes % sizeof(mono[0])) {
+            // Never pair audio from opposite sides of a gap.
+            ESP_LOGW("LAB6", "Microphone read interrupted (%s, %zu bytes)", esp_err_to_name(err), bytes);
+            n = peak = 0;
+            sum = squares = 0;
+            history.prev_score = 0;
+            cloud_sample(false, false);
+            vTaskDelay(pdMS_TO_TICKS(100));
+            continue;
+        }
         for (size_t i = 0; i < bytes / sizeof(int32_t); ++i) {
             // Keep the most significant 16 bits of each left-channel sample.
             int x = mono[i] >> 16;
