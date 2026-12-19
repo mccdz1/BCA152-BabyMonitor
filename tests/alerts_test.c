@@ -119,7 +119,28 @@ static void test_paired_evidence(void) {
     assert(step(&s, HIT, 79000) == DETECTED);
 }
 
+static void test_queued_audio(void) {
+    alerts_t s = {0};
+    step_timed(&s, ARM, 0, 5000);
+    // Old audio must never create a new notification after the queue unblocks.
+    assert(step_timed(&s, SUPPORT, 6000, 10000) == NONE);
+    assert(step_timed(&s, HIT, 7000, 10001) == NONE && !s.hits);
+    // A gap between samples matters even if the queue delivers them close together.
+    assert(step_timed(&s, SUPPORT, 11000, 12200) == NONE);
+    assert(step_timed(&s, HIT, 13000, 13050) == NONE && !s.crying);
+    assert(step_timed(&s, HIT, 14000, 15000) == DETECTED && s.crying);
+    assert(s.live_until == 19000);
+    assert(step_timed(&s, DISARM, 0, 16000) == NONE && !s.live && !s.crying);
+
+    step(&s, ARM, 17000);
+    assert(step(&s, TEST_ON, 18000) == SIMULATED);
+    assert(step_timed(&s, SUPPORT, 27900, 28100) == NONE && !s.hits);
+    assert(step_timed(&s, HIT, 28900, 29000) == NONE && !s.crying);
+    assert(step_timed(&s, HIT, 29900, 30000) == DETECTED);
+}
+
 int main(void) {
+    test_queued_audio();
     test_paired_evidence();
     test_controls_and_hold();
     test_isolated_hits_and_invalid_windows();

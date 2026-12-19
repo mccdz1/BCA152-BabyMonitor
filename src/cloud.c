@@ -13,12 +13,20 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 
+typedef struct {
+    event_t type;
+    int64_t sample_ms;
+} queued_event_t;
+
 static QueueHandle_t events;
 static esp_rmaker_param_t *test, *live, *cry;
 
 void cloud_sample(bool eligible, bool confirmed)
 {
-    event_t e = confirmed ? HIT : (eligible ? SUPPORT : MISS);
+    queued_event_t e = {
+        .type = confirmed ? HIT : (eligible ? SUPPORT : MISS),
+        .sample_ms = esp_timer_get_time() / 1000,
+    };
     if (!xQueueSend(events, &e, 0)) ESP_LOGW("LAB6", "Sample queue full");
 }
 
@@ -27,7 +35,7 @@ static esp_err_t write_cb(const esp_rmaker_device_t *dev, const esp_rmaker_param
 {
     if (p != test && p != live) return ESP_OK;
     if (v.type != RMAKER_VAL_TYPE_BOOLEAN) return ESP_ERR_INVALID_ARG;
-    event_t e = p == test ? (v.val.b ? TEST_ON : TEST_OFF) : (v.val.b ? ARM : DISARM);
+    queued_event_t e = {.type = p == test ? (v.val.b ? TEST_ON : TEST_OFF) : (v.val.b ? ARM : DISARM)};
     return xQueueSend(events, &e, 0) ? ESP_OK : ESP_FAIL;
 }
 
@@ -48,7 +56,7 @@ static esp_rmaker_param_t *add_switch(esp_rmaker_node_t *node, const char *name)
 
 void cloud_init(void)
 {
-    events = xQueueCreate(12, sizeof(event_t));
+    events = xQueueCreate(12, sizeof(queued_event_t));
     if (!events) abort();
     ESP_ERROR_CHECK(nvs_flash_init());
     app_network_init();
@@ -96,28 +104,31 @@ void cloud_loop(void)
     alerts_t state = {0};
     bool testing = false, online = false;
     for (;;) {
-        event_t e;
-        if (!xQueueReceive(events, &e, pdMS_TO_TICKS(200))) e = TICK;
+        queued_event_t item = {.type = TICK};
+        if (!xQueueReceive(events, &item, pdMS_TO_TICKS(200))) item.type = TICK;
+        event_t e = item.type;
         int64_t now = esp_timer_get_time() / 1000;
         bool was_crying = state.crying;
-        alert_t alert = step(&state, e, now);
+        alert_t alert = step_timed(&state, e, item.sample_ms, now);
         bool connected = esp_rmaker_is_mqtt_connected();
         bool sync = connected && !online;
         if (online != connected) ESP_LOGI("LAB6", "RainMaker %s", connected ? "connected" : "offline");
         online = connected;
         bool sim = now < state.test_until;
-        if (sync || sim != testing || e == TEST_ON || e == TEST_OFF) report(test, sim);
+        if (online && (sync || sim != testing || e == TEST_ON || e == TEST_OFF)) report(test, sim);
         if (testing != sim) ESP_LOGI("LAB6", "Cry Test %s", sim ? "ON" : "OFF");
         testing = sim;
         if (sync || e == ARM || e == DISARM) {
-            report(live, state.live);
+            if (online) report(live, state.live);
             ESP_LOGI("LAB6", "Live Alerts %s", state.live ? "ON" : "OFF");
         }
-        if (sync || was_crying != state.crying) report(cry, state.crying);
+        if (was_crying != state.crying) ESP_LOGI("LAB6", "Cry Sensor %s", state.crying ? "ON" : "OFF");
+        if (online && (sync || was_crying != state.crying)) report(cry, state.crying);
         if (alert != NONE) {
             const char *msg = alert == SIMULATED ? "Lab 6 TEST - simulated baby cry" : "Lab 6 - baby cry detected";
             esp_err_t err = connected ? esp_rmaker_raise_alert(msg) : ESP_ERR_INVALID_STATE;
-            if (alert == DETECTED && err == ESP_OK) live_alert_published(&state, now);
+            if (alert == DETECTED && err == ESP_OK)
+                live_alert_published(&state, esp_timer_get_time() / 1000);
             ESP_LOGI("LAB6", "%s | publish %s", msg, esp_err_to_name(err));
         }
     }
